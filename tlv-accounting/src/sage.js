@@ -259,7 +259,7 @@ const SageUI = (() => {
     host.querySelectorAll('[data-task]').forEach(a => a.onclick = ev => { ev.preventDefault(); openTask(a.dataset.task); });
     host.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => openTask(b.dataset.tool));
     host.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { view = { kind: 'activity', nc: b.dataset.act }; draw(); });
-    host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Delete transaction ' + b.dataset.del + '? (In real Sage you would reverse it with a correcting entry, which keeps the audit trail.)')) { txns.splice(+b.dataset.del - 1, 1); save(); draw(); onPost(); } });
+    host.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await ask('Delete transaction ' + b.dataset.del + '? (In real Sage you would reverse it with a correcting entry, which keeps the audit trail.)')) { txns.splice(+b.dataset.del - 1, 1); save(); draw(); onPost(); } });
     const sel = host.querySelector('#sg-nc'); if (sel) sel.onchange = () => { view = { kind: 'activity', nc: sel.value }; draw(); };
     host.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { view = null; draw(); });
   }

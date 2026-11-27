@@ -3,15 +3,27 @@ const $ = (s, r = document) => r.querySelector(s);
 const view = () => $('#view');
 const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const ROUTES = { '': pageHome, data: pageData, sheets: pageSheets, sage: pageSage, skills: pageSkills, revision: pageRevision };
+const ROUTES = { '': pageHome, home: pageHome, data: pageData, sheets: pageSheets, sage: pageSage, skills: pageSkills, revision: pageRevision };
 function route() {
-  const parts = location.hash.replace(/^#\/?/, '').split('/');
+  const parts = location.hash.replace(/^#\/?/, '').split(/--|\//);
   const r = ROUTES[parts[0]] ? parts[0] : '';
-  document.querySelectorAll('nav.main a').forEach(a => a.classList.toggle('on', a.dataset.r === r));
+  document.querySelectorAll('nav.main a').forEach(a => a.classList.toggle('on', a.dataset.r === (r === 'home' ? '' : r)));
   window.scrollTo(0, 0);
   ROUTES[r](parts.slice(1));
 }
 window.addEventListener('hashchange', route);
+
+/* in-page confirm (the hosted viewer blocks window.confirm) */
+function ask(msg) {
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'askbg';
+    d.innerHTML = `<div class="askbox" role="dialog" aria-modal="true"><p>${escH(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-n>Cancel</button><button class="btn" data-y>OK</button></div></div>`;
+    document.body.appendChild(d); const done = v => { d.remove(); res(v); };
+    d.querySelector('[data-y]').onclick = () => done(true); d.querySelector('[data-n]').onclick = () => done(false);
+    d.onclick = e => { if (e.target === d) done(false); }; d.querySelector('[data-y]').focus();
+  });
+}
+const EMBEDDED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 
 /* theme toggle */
 function initTheme() {
@@ -59,11 +71,11 @@ function pageHome() {
         <p>Everything for exam practice in one page: a bank of business data, spreadsheet tasks that check your answers, a Sage-style accounts package, quick-fire ledger drills and revision notes. Nothing to install and no other apps needed. Your progress is saved in this browser.</p>
         <div class="callout"><b>Core Paper 2</b> (Pearson, written, 2.5 hours, 90 marks; Section A 40%, Section B 60%) covers content areas <b>3</b> Regulation, <b>4</b> Professionalism and ethics, <b>5</b> Security and risk, <b>7</b> Law and <b>13</b> Fundamentals of financial accounting 2. The Assistant Accountant occupational specialism (PO1 to PO5) is practised in the spreadsheet and Sage sections.</div>
         <div class="grid g2" style="margin-top:14px">
-          <a class="list-item" href="#/data"><b>📚 Data bank</b><br><span class="small muted">Trial balances, SPL, SFP, ETB and appropriation accounts for three businesses, plus two-year company data.</span></a>
-          <a class="list-item" href="#/sheets"><b>🧮 Spreadsheet tasks</b><br><span class="small muted">${TASKS.length} tasks with formulas, AutoSum, fill down and instant checking.</span></a>
-          <a class="list-item" href="#/sage"><b>🗂 Sage-style accounts</b><br><span class="small muted">Post invoices, receipts, payments and journals; run the TB, aged debtors and VAT return.</span></a>
-          <a class="list-item" href="#/skills"><b>✍ Ledger skills</b><br><span class="small muted">Debits and credits, T-accounts, errors and journals, quick calculations. New numbers every time.</span></a>
-          <a class="list-item" href="#/revision"><b>🎯 Revision</b><br><span class="small muted">Notes by spec area, ${FLASH.length} flashcards, ${MCQ.length} quiz questions, exam-style questions, formula sheet.</span></a>
+          <a class="list-item" href="#data"><b>📚 Data bank</b><br><span class="small muted">Trial balances, SPL, SFP, ETB and appropriation accounts for three businesses, plus two-year company data.</span></a>
+          <a class="list-item" href="#sheets"><b>🧮 Spreadsheet tasks</b><br><span class="small muted">${TASKS.length} tasks with formulas, AutoSum, fill down and instant checking.</span></a>
+          <a class="list-item" href="#sage"><b>🗂 Sage-style accounts</b><br><span class="small muted">Post invoices, receipts, payments and journals; run the TB, aged debtors and VAT return.</span></a>
+          <a class="list-item" href="#skills"><b>✍ Ledger skills</b><br><span class="small muted">Debits and credits, T-accounts, errors and journals, quick calculations. New numbers every time.</span></a>
+          <a class="list-item" href="#revision"><b>🎯 Revision</b><br><span class="small muted">Notes by spec area, ${FLASH.length} flashcards, ${MCQ.length} quiz questions, exam-style questions, formula sheet.</span></a>
         </div>
       </div>
       <div class="card">
@@ -79,7 +91,7 @@ function pageHome() {
       </div>
     </div>`;
   if (innerWidth < 900) $('#homegrid').style.gridTemplateColumns = '1fr';
-  $('#resetall').onclick = () => { if (confirm('Clear all saved work and scores in this browser?')) { try { Object.keys(localStorage).filter(k => k.startsWith('tlv.')).forEach(k => localStorage.removeItem(k)); } catch (e) { } route(); } };
+  $('#resetall').onclick = async () => { if (await ask('Clear all saved work and scores in this browser?')) { try { Object.keys(localStorage).filter(k => k.startsWith('tlv.')).forEach(k => localStorage.removeItem(k)); } catch (e) { } route(); } };
 }
 
 /* ---------- DATA BANK ---------- */
@@ -93,7 +105,7 @@ const DATASETS = [
 ];
 function pageData(args) {
   const id = args[0] || DATASETS[0].id; const ds = DATASETS.find(d => d.id === id) || DATASETS[0];
-  view().innerHTML = `<div class="side-layout"><div><h2>Data bank</h2><p class="small muted">Pick a dataset. Use the statements as worked examples, or hide them and prepare your own first.</p>${DATASETS.map(d => `<a class="list-item ${d.id === ds.id ? 'on' : ''}" href="#/data/${d.id}"><b>${escH(d.title)}</b><br><span class="small muted">${d.sub}</span></a>`).join('')}</div><div id="dsview"></div></div>`;
+  view().innerHTML = `<div class="side-layout"><div><h2>Data bank</h2><p class="small muted">Pick a dataset. Use the statements as worked examples, or hide them and prepare your own first.</p>${DATASETS.map(d => `<a class="list-item ${d.id === ds.id ? 'on' : ''}" href="#data--${d.id}"><b>${escH(d.title)}</b><br><span class="small muted">${d.sub}</span></a>`).join('')}</div><div id="dsview"></div></div>`;
   const host = $('#dsview');
   const biz = BUSINESSES.find(b => b.id === ds.id);
   if (biz) return dataBusiness(host, biz);
@@ -101,33 +113,33 @@ function pageData(args) {
     const R = harbourRatios(); const pc = x => x.toFixed(1) + '%', r2 = x => x.toFixed(2), d1 = x => x.toFixed(1);
     const tbl = (rows) => `<table class="fin"><thead><tr><th></th><th class="n">2025 £</th><th class="n">2024 £</th></tr></thead><tbody>${rows.map(([l, a, b, c]) => `<tr class="${c || ''}"><td>${l}</td><td class="n">${fmt(a)}</td><td class="n">${fmt(b)}</td></tr>`).join('')}</tbody></table>`;
     const rt = [['Gross profit margin', 'gpm', pc], ['Operating profit margin', 'opm', pc], ['ROCE', 'roce', pc], ['Current ratio', 'cur', r2], ['Quick ratio', 'quick', r2], ['Receivables days', 'recDays', d1], ['Payables days', 'payDays', d1], ['Inventory days', 'invDays', d1], ['Inventory turnover (times)', 'invTurn', r2], ['Non-current asset turnover', 'ncaTurn', r2], ['Gearing', 'gearing', pc], ['Interest cover (times)', 'intCover', d1]];
-    host.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${HARBOUR.name}</h2><span class="spacer"></span><a class="btn sm" href="#/sheets/ratios">Ratio task</a><a class="btn sm sec" href="#/sheets/cfs">Cash flow task</a><button class="btn sm ghost" data-open="harbour">Open in spreadsheet</button></div>
+    host.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${HARBOUR.name}</h2><span class="spacer"></span><a class="btn sm" href="#sheets--ratios">Ratio task</a><a class="btn sm sec" href="#sheets--cfs">Cash flow task</a><button class="btn sm ghost" data-open="harbour">Open in spreadsheet</button></div>
       <div class="grid g2" style="margin-top:12px"><div><h4>Statement of profit or loss</h4>${tbl(HARBOUR.spl)}</div><div><h4>Statement of financial position</h4>${tbl(HARBOUR.sfp)}</div></div>
       <h4>Notes</h4><ul>${HARBOUR.notes.map(n => `<li>${n}</li>`).join('')}</ul>
       <details class="qa"><summary>Show ratios (try them first)</summary><div class="tablewrap"><table class="fin"><thead><tr><th>Ratio</th><th class="n">2025</th><th class="n">2024</th></tr></thead><tbody>${rt.map(([l, k, f]) => `<tr><td>${l}</td><td class="n">${f(R[0][k])}</td><td class="n">${f(R[1][k])}</td></tr>`).join('')}</tbody></table></div></details></div>`;
   }
   if (ds.id === 'bankrec') {
     const D = BANKREC; let bal = D.open;
-    host.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${D.business}: ${D.month}</h2><span class="spacer"></span><a class="btn sm" href="#/sheets/bankrec">Bank rec task</a></div><div class="grid g2" style="margin-top:10px">
+    host.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${D.business}: ${D.month}</h2><span class="spacer"></span><a class="btn sm" href="#sheets--bankrec">Bank rec task</a></div><div class="grid g2" style="margin-top:10px">
       <div><h4>Cash book (bank columns)</h4><table class="fin"><thead><tr><th>Date</th><th>Details</th><th class="n">Dr £</th><th class="n">Cr £</th></tr></thead><tbody><tr><td>1 Mar</td><td>Balance b/d</td><td class="n">${fmt(D.open)}</td><td></td></tr>${D.cbDr.map(([d, l, a]) => `<tr><td>${d}</td><td>${l}</td><td class="n">${fmt(a)}</td><td></td></tr>`).join('')}${D.cbCr.map(([d, l, a]) => `<tr><td>${d}</td><td>${l}</td><td></td><td class="n">${fmt(a)}</td></tr>`).join('')}</tbody></table></div>
       <div><h4>Bank statement</h4><table class="fin"><thead><tr><th>Date</th><th>Details</th><th class="n">Out</th><th class="n">In</th><th class="n">Balance</th></tr></thead><tbody>${D.stmt.map(([d, l, o, i, b]) => { bal = b !== undefined ? b : bal - (o || 0) + (i || 0); return `<tr><td>${d}</td><td>${l}</td><td class="n">${o ? fmt(o) : ''}</td><td class="n">${i ? fmt(i) : ''}</td><td class="n">${fmt(bal)}</td></tr>`; }).join('')}</tbody></table></div></div>
       <details class="qa"><summary>Show the answer</summary><p>Cash book balance £5,915 + BACS £1,150 − DD £310 − charges £42 = <b>£6,713</b>. Statement £6,838 + outstanding lodgement £980 − unpresented cheques (£385 + £720) = <b>£6,713</b>.</p></details></div>`;
   }
   if (ds.id === 'slca') {
-    host.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${SLCA.business}: SLCA at ${SLCA.date}</h2><span class="spacer"></span><a class="btn sm" href="#/sheets/slca">Reconciliation task</a></div><p>SLCA balance £${fmt(SLCA.slca)}.</p><table class="fin statement"><thead><tr><th>Customer</th><th class="n">Balance £</th></tr></thead><tbody>${SLCA.list.map(([n, v]) => `<tr><td>${n}</td><td class="n">${fmt(v)}</td></tr>`).join('')}</tbody></table><h4>Errors found</h4>${notesHTML(SLCA.errors)}<details class="qa"><summary>Show the answer</summary><p>Corrected SLCA: 18,640 − 300 − 420 − 75 = <b>£17,845</b>. Corrected list: 16,615 + 1,230 = <b>£17,845</b>.</p></details></div>`;
+    host.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${SLCA.business}: SLCA at ${SLCA.date}</h2><span class="spacer"></span><a class="btn sm" href="#sheets--slca">Reconciliation task</a></div><p>SLCA balance £${fmt(SLCA.slca)}.</p><table class="fin statement"><thead><tr><th>Customer</th><th class="n">Balance £</th></tr></thead><tbody>${SLCA.list.map(([n, v]) => `<tr><td>${n}</td><td class="n">${fmt(v)}</td></tr>`).join('')}</tbody></table><h4>Errors found</h4>${notesHTML(SLCA.errors)}<details class="qa"><summary>Show the answer</summary><p>Corrected SLCA: 18,640 − 300 − 420 − 75 = <b>£17,845</b>. Corrected list: 16,615 + 1,230 = <b>£17,845</b>.</p></details></div>`;
   }
   if (ds.id === 'variance') {
     const V = VARIANCE;
-    host.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">Standard costing: ${V.product}</h2><span class="spacer"></span><a class="btn sm" href="#/sheets/variances">Variance task</a></div><table class="fin statement"><tbody><tr class="head"><td>Standard cost card (per unit)</td><td></td></tr><tr><td>Material ${V.stdKg} kg × £${V.stdKgPrice}</td><td class="n">£${(V.stdKg * V.stdKgPrice).toFixed(2)}</td></tr><tr><td>Labour ${V.stdHrs} hrs × £${V.stdRate}</td><td class="n">£${(V.stdHrs * V.stdRate).toFixed(2)}</td></tr><tr><td>Selling price</td><td class="n">£${V.stdPrice.toFixed(2)}</td></tr><tr><td>Budgeted sales</td><td class="n">${fmt(V.budgetUnits)} units</td></tr><tr class="head"><td>Actual</td><td></td></tr><tr><td>Units made and sold</td><td class="n">${fmt(V.actUnits)} at £${V.actPrice.toFixed(2)}</td></tr><tr><td>Material</td><td class="n">${fmt(V.actKg)} kg, £${fmt(V.actMatCost)}</td></tr><tr><td>Labour</td><td class="n">${fmt(V.actHrs)} hrs, £${fmt(V.actLabCost)}</td></tr></tbody></table>
+    host.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">Standard costing: ${V.product}</h2><span class="spacer"></span><a class="btn sm" href="#sheets--variances">Variance task</a></div><table class="fin statement"><tbody><tr class="head"><td>Standard cost card (per unit)</td><td></td></tr><tr><td>Material ${V.stdKg} kg × £${V.stdKgPrice}</td><td class="n">£${(V.stdKg * V.stdKgPrice).toFixed(2)}</td></tr><tr><td>Labour ${V.stdHrs} hrs × £${V.stdRate}</td><td class="n">£${(V.stdHrs * V.stdRate).toFixed(2)}</td></tr><tr><td>Selling price</td><td class="n">£${V.stdPrice.toFixed(2)}</td></tr><tr><td>Budgeted sales</td><td class="n">${fmt(V.budgetUnits)} units</td></tr><tr class="head"><td>Actual</td><td></td></tr><tr><td>Units made and sold</td><td class="n">${fmt(V.actUnits)} at £${V.actPrice.toFixed(2)}</td></tr><tr><td>Material</td><td class="n">${fmt(V.actKg)} kg, £${fmt(V.actMatCost)}</td></tr><tr><td>Labour</td><td class="n">${fmt(V.actHrs)} hrs, £${fmt(V.actLabCost)}</td></tr></tbody></table>
       <details class="qa"><summary>Show the variances</summary><ul><li>Sales price £2,150 A</li><li>Sales volume £3,450 F</li><li>Material price £448 F</li><li>Material usage £540 A</li><li>Labour rate £560 A</li><li>Labour efficiency £630 A</li></ul></details></div>`;
   }
   if (ds.id === 'sagetb') {
     const e = sageEngine([], '2026-10-31');
-    host.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${SAGE_CO.name}: opening trial balance at 31/10/2026</h2><span class="spacer"></span><a class="btn sm" href="#/sage">Open Sage-style</a></div><div class="tablewrap">${tbTable(SAGE_CO.nominals.filter(([c]) => e.nom(c)).map(([c, n]) => ({ n: c + ' ' + n, d: e.nom(c) > 0 ? e.nom(c) : 0, c: e.nom(c) < 0 ? -e.nom(c) : 0 })), [{ k: 'n', label: 'Nominal account' }, { k: 'd', label: 'Debit £' }, { k: 'c', label: 'Credit £' }])}</div>
+    host.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${SAGE_CO.name}: opening trial balance at 31/10/2026</h2><span class="spacer"></span><a class="btn sm" href="#sage">Open Sage-style</a></div><div class="tablewrap">${tbTable(SAGE_CO.nominals.filter(([c]) => e.nom(c)).map(([c, n]) => ({ n: c + ' ' + n, d: e.nom(c) > 0 ? e.nom(c) : 0, c: e.nom(c) < 0 ? -e.nom(c) : 0 })), [{ k: 'n', label: 'Nominal account' }, { k: 'd', label: 'Debit £' }, { k: 'c', label: 'Credit £' }])}</div>
       <h4>Customers</h4><table class="fin"><tbody>${SAGE_CO.openingCust.map(([a, d, r, v]) => `<tr><td>${a}</td><td>${SAGE_CO.customers.find(c => c[0] === a)[1]}</td><td>Inv ${r}</td><td>${d.split('-').reverse().join('/')}</td><td class="n">${fmt(v, 2)}</td></tr>`).join('')}</tbody></table>
       <h4>Suppliers</h4><table class="fin"><tbody>${SAGE_CO.openingSupp.map(([a, d, r, v]) => `<tr><td>${a}</td><td>${SAGE_CO.suppliers.find(c => c[0] === a)[1]}</td><td>Inv ${r}</td><td>${d.split('-').reverse().join('/')}</td><td class="n">${fmt(v, 2)}</td></tr>`).join('')}</tbody></table></div>`;
   }
-  host.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { Store.set('freeload', b.dataset.open); location.hash = '#/sheets/free'; });
+  host.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { Store.set('freeload', b.dataset.open); location.hash = '#sheets--free'; });
 }
 function dataBusiness(host, biz) {
   const P = prepareBusiness(biz); const spl = buildSPL(P), sfp = buildSFP(P), ap = buildAppropriation(P), soce = buildSOCE(P);
@@ -136,7 +148,7 @@ function dataBusiness(host, biz) {
   const cur = Store.get('dstab', 'tb'); const hideAns = Store.get('hideans', false);
   host.innerHTML = `<div class="card"><div class="row"><div><h2 style="margin:0">${biz.name}</h2><div class="small muted">${biz.owner} · year ended ${biz.ye}</div></div><span class="spacer"></span>
     <label class="small row" style="gap:4px"><input type="checkbox" id="hideans" ${hideAns ? 'checked' : ''}> Hide answers</label>
-    <button class="btn sm ghost" data-open="${biz.id}">Open in spreadsheet</button><button class="btn sm ghost" id="csv">⬇ CSV</button></div>
+    <button class="btn sm ghost" data-open="${biz.id}">Open in spreadsheet</button>${EMBEDDED ? '' : '<button class="btn sm ghost" id="csv">⬇ CSV</button>'}</div>
     <p class="small">${biz.blurb}</p>
     <div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</div><div id="tabbody" class="tablewrap"></div></div>`;
   const body = $('#tabbody');
@@ -155,8 +167,8 @@ function dataBusiness(host, biz) {
   };
   host.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => draw(b.dataset.tab));
   $('#hideans').onchange = e => { Store.set('hideans', e.target.checked); dataBusiness(host, biz); };
-  host.querySelector('[data-open]').onclick = () => { Store.set('freeload', biz.id); location.hash = '#/sheets/free'; };
-  $('#csv').onclick = () => SS.download(biz.id + '-trial-balance.csv', 'Account,Dr,Cr\n' + biz.tb.map(([n, , d, c]) => `"${n}",${d || ''},${c || ''}`).join('\n'), 'text/csv');
+  host.querySelector('[data-open]').onclick = () => { Store.set('freeload', biz.id); location.hash = '#sheets--free'; };
+  if ($('#csv')) $('#csv').onclick = () => SS.download(biz.id + '-trial-balance.csv', 'Account,Dr,Cr\n' + biz.tb.map(([n, , d, c]) => `"${n}",${d || ''},${c || ''}`).join('\n'), 'text/csv');
   draw(tabs.some(t => t[0] === cur) ? cur : 'tb');
 }
 
@@ -165,8 +177,8 @@ function pageSheets(args) {
   const id = args[0] || '';
   const groups = [...new Set(TASKS.map(t => t.group))];
   const list = `<h2>Spreadsheet tasks</h2><p class="small muted">Yellow cells are for your answers. Grey cells are given data.</p>
-    <a class="list-item ${id === 'free' ? 'on' : ''}" href="#/sheets/free"><b>Free practice sheet</b><br><span class="small muted">Load any dataset or start blank</span></a>
-    ${groups.map(g => `<h4 style="margin:14px 0 6px">${g}</h4>` + TASKS.filter(t => t.group === g).map(t => `<a class="list-item ${t.id === id ? 'on' : ''}" href="#/sheets/${t.id}"><span class="done-dot ${Store.get('done.' + t.id, false) ? 'on' : ''}"></span><b>${t.title}</b><br><span class="small muted">${t.spec.join(', ')} · about ${t.mins} min</span></a>`).join('')).join('')}`;
+    <a class="list-item ${id === 'free' ? 'on' : ''}" href="#sheets--free"><b>Free practice sheet</b><br><span class="small muted">Load any dataset or start blank</span></a>
+    ${groups.map(g => `<h4 style="margin:14px 0 6px">${g}</h4>` + TASKS.filter(t => t.group === g).map(t => `<a class="list-item ${t.id === id ? 'on' : ''}" href="#sheets--${t.id}"><span class="done-dot ${Store.get('done.' + t.id, false) ? 'on' : ''}"></span><b>${t.title}</b><br><span class="small muted">${t.spec.join(', ')} · about ${t.mins} min</span></a>`).join('')).join('')}`;
   view().innerHTML = `<div class="side-layout"><div>${list}</div><div id="taskview"></div></div>`;
   const host = $('#taskview');
   if (id === 'free') return freeSheet(host);
@@ -203,11 +215,11 @@ function taskView(host, task) {
     const all = right === built.checks.length; if (all) Store.set('done.' + task.id, true);
     const r = $('#results'); r.classList.remove('hidden');
     r.innerHTML = `<div class="row"><div class="score">${right} / ${built.checks.length}</div><div>${all ? '<b class="ok-text">All checked cells are correct.</b> Task marked as done.' : 'Cells outlined in red need another look. Use a hint or check your formula references.'}</div></div><ul class="check-list">${rows.join('')}</ul>`;
-    document.querySelector(`.list-item[href="#/sheets/${task.id}"] .done-dot`)?.classList.toggle('on', all || Store.get('done.' + task.id, false));
+    document.querySelector(`.list-item[href="#sheets--${task.id}"] .done-dot`)?.classList.toggle('on', all || Store.get('done.' + task.id, false));
     r.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
-  $('#sol').onclick = () => { if (!confirm('Fill in the model answer? Your own entries in answer cells will be replaced.')) return; for (const a in built.solution) { built.model.cells[a] = built.model.cells[a] || {}; built.model.cells[a].v = built.solution[a]; delete built.model.cells[a].mark; } persist(); sheet.render(); $('#results').classList.add('hidden'); };
-  $('#rst').onclick = () => { if (!confirm('Clear your work on this task?')) return; Store.set('sheet.' + task.id, null); taskView(host, task); };
+  $('#sol').onclick = async () => { if (!await ask('Fill in the model answer? Your own entries in answer cells will be replaced.')) return; for (const a in built.solution) { built.model.cells[a] = built.model.cells[a] || {}; built.model.cells[a].v = built.solution[a]; delete built.model.cells[a].mark; } persist(); sheet.render(); $('#results').classList.add('hidden'); };
+  $('#rst').onclick = async () => { if (!await ask('Clear your work on this task?')) return; Store.set('sheet.' + task.id, null); taskView(host, task); };
 }
 function freeSheet(host) {
   const load = Store.get('freeload', null); let model = Store.get('freesheet', null);
@@ -216,7 +228,7 @@ function freeSheet(host) {
   host.innerHTML = `<div class="card"><h2>Free practice sheet</h2><p class="small">Load a dataset and build anything you like: statements, ratios, an ETB, a depreciation schedule. Nothing is checked here. Your sheet is saved in this browser.</p>
     <div class="row"><select id="ds"><option value="">Load dataset…</option>${BUSINESSES.map(b => `<option value="${b.id}">${b.name} trial balance</option>`).join('')}<option value="harbour">${HARBOUR.name} (two years)</option><option value="blank">Blank sheet</option></select><button class="btn sm" id="ld">Load</button></div></div><div id="sheet" style="margin-top:14px"></div>`;
   SS.mount($('#sheet'), model, { onChange: () => Store.set('freesheet', model), name: 'practice' });
-  $('#ld').onclick = () => { const v = $('#ds').value; if (!v) return; if (!confirm('Replace the current sheet?')) return; Store.set('freeload', v); freeSheet(host); };
+  $('#ld').onclick = async () => { const v = $('#ds').value; if (!v) return; if (!await ask('Replace the current sheet?')) return; Store.set('freeload', v); freeSheet(host); };
 }
 
 /* ---------- SAGE ---------- */
@@ -228,17 +240,17 @@ function pageSage(args) {
     ${scen.docs.length ? `<h4 style="margin-top:10px">Source documents</h4><div class="docs">${scen.docs.map(d => { const net = d.lines.reduce((s, l) => s + l[1], 0); return `<div class="srcdoc"><div class="dt">${d.t} · ${d.no}</div><div class="from">${escH(d.to)}</div><div class="small">Date: ${d.date}</div><table>${d.lines.map(l => `<tr><td>${escH(l[0])}</td><td class="n">£${fmt(l[1], 2)}</td></tr>`).join('')}${d.total ? '' : `<tr><td>Net</td><td class="n">£${fmt(net, 2)}</td></tr><tr><td>VAT</td><td class="n">£${fmt(d.vat, 2)}</td></tr><tr><td><b>Total</b></td><td class="n"><b>£${fmt(net + d.vat, 2)}</b></td></tr>`}</table></div>`; }).join('')}</div>` : ''}</div>
     <div id="sagehost" style="margin-top:14px"></div>
     <div class="card" style="margin-top:14px" id="sagecheck"></div>`;
-  view().querySelectorAll('[data-s]').forEach(b => b.onclick = () => { location.hash = '#/sage/' + b.dataset.s; });
+  view().querySelectorAll('[data-s]').forEach(b => b.onclick = () => { location.hash = '#sage--' + b.dataset.s; });
   SageUI.mount($('#sagehost'), scen.id);
   const panel = $('#sagecheck');
   const drawPanel = (res) => {
-    if (!scen.answer.length) { panel.innerHTML = `<div class="row"><b>Free practice</b><span class="spacer"></span><button class="btn ghost sm" id="sreset">Clear all postings</button></div>`; $('#sreset').onclick = () => { if (confirm('Delete all postings in free practice?')) { SageUI.reset(); } }; return; }
+    if (!scen.answer.length) { panel.innerHTML = `<div class="row"><b>Free practice</b><span class="spacer"></span><button class="btn ghost sm" id="sreset">Clear all postings</button></div>`; $('#sreset').onclick = async () => { if (await ask('Delete all postings in free practice?')) { SageUI.reset(); } }; return; }
     panel.innerHTML = `<div class="row"><h3 style="margin:0">Check your work</h3><span class="spacer"></span><button class="btn" id="schk">Check my postings</button><button class="btn ghost sm" id="sans">Post model answer</button><button class="btn ghost sm" id="sreset">Clear postings</button></div>
       <div id="sres"></div><h4 style="margin-top:14px">Report questions</h4><p class="small muted">Run the reports in the package to answer these.</p>
       ${scen.questions.map((q, i) => `<div class="row" style="margin:6px 0"><span style="flex:1;min-width:220px">${q.q}</span><label class="fld" style="flex-direction:row;align-items:center">£ <input data-q="${i}" inputmode="decimal" style="width:120px"></label></div>`).join('')}<button class="btn sec sm" id="qchk">Check answers</button> <span id="qres"></span>`;
     $('#schk').onclick = () => { const r = SageUI.check(); if (r.ok) Store.set('sagedone.' + scen.id, true); $('#sres').innerHTML = r.ok ? `<div class="callout"><b>Everything matches.</b> Nominal balances, customer and supplier balances and allocations are all correct.</div>` : `<div class="callout warn"><b>${r.issues.length} difference${r.issues.length > 1 ? 's' : ''} found.</b><ul>${r.issues.map(i => `<li>${escH(i)}</li>`).join('')}</ul><p class="small">Use the audit trail to find and delete a wrong posting, then post it again.</p></div>`; };
-    $('#sans').onclick = () => { if (confirm('Replace your postings with the model answer? Look at the audit trail afterwards to see how each document was posted.')) SageUI.postAnswer(); };
-    $('#sreset').onclick = () => { if (confirm('Delete all your postings for this scenario?')) SageUI.reset(); };
+    $('#sans').onclick = async () => { if (await ask('Replace your postings with the model answer? Look at the audit trail afterwards to see how each document was posted.')) SageUI.postAnswer(); };
+    $('#sreset').onclick = async () => { if (await ask('Delete all your postings for this scenario?')) SageUI.reset(); };
     $('#qchk').onclick = () => { const exp = sageEngine(JSON.parse(JSON.stringify(scen.answer)), scen.date); let n = 0; scen.questions.forEach((q, i) => { const el = panel.querySelector(`[data-q="${i}"]`); const v = parseFloat(el.value.replace(/[,£]/g, '')); const ok = Math.abs(v - q.fn(exp)) < 0.01; el.style.borderColor = ok ? 'var(--good)' : 'var(--bad)'; el.style.background = ok ? 'var(--good-soft)' : 'var(--bad-soft)'; if (ok) n++; }); $('#qres').textContent = `${n} / ${scen.questions.length} correct`; };
   };
   SageUI.setOnPost(() => { const r = $('#sres'); if (r) r.innerHTML = ''; });
@@ -248,7 +260,7 @@ function pageSage(args) {
 /* ---------- SKILLS ---------- */
 function pageSkills(args) {
   const id = args[0] || 'dc';
-  view().innerHTML = `<div class="side-layout"><div><h2>Ledger skills</h2><p class="small muted">Short drills with new numbers each time. Aim for 10 in a row.</p>${DRILLS.map(d => { const s = Store.get('score.' + d.id, { n: 0, ok: 0 }); return `<a class="list-item ${d.id === id ? 'on' : ''}" href="#/skills/${d.id}"><b>${d.title}</b><br><span class="small muted">${d.desc}</span><br><span class="chip">${d.spec}</span>${s.n ? `<span class="chip ok">${Math.round(s.ok / s.n * 100)}% of ${s.n}</span>` : ''}</a>`; }).join('')}</div><div id="drill"></div></div>`;
+  view().innerHTML = `<div class="side-layout"><div><h2>Ledger skills</h2><p class="small muted">Short drills with new numbers each time. Aim for 10 in a row.</p>${DRILLS.map(d => { const s = Store.get('score.' + d.id, { n: 0, ok: 0 }); return `<a class="list-item ${d.id === id ? 'on' : ''}" href="#skills--${d.id}"><b>${d.title}</b><br><span class="small muted">${d.desc}</span><br><span class="chip">${d.spec}</span>${s.n ? `<span class="chip ok">${Math.round(s.ok / s.n * 100)}% of ${s.n}</span>` : ''}</a>`; }).join('')}</div><div id="drill"></div></div>`;
   renderDrill($('#drill'), id);
 }
 
@@ -257,14 +269,14 @@ function pageRevision(args) {
   const tab = args[0] || 'notes';
   const tabs = [['notes', 'Notes'], ['flash', 'Flashcards'], ['quiz', 'Quiz'], ['written', 'Exam questions'], ['formulas', 'Formula sheet'], ['check', 'Spec checklist']];
   view().innerHTML = `<h2>Revision</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="rev"></div>`;
-  view().querySelectorAll('[data-t]').forEach(b => b.onclick = () => { location.hash = '#/revision/' + b.dataset.t; });
+  view().querySelectorAll('[data-t]').forEach(b => b.onclick = () => { location.hash = '#revision--' + b.dataset.t; });
   const host = $('#rev');
   const topicSel = (sel, all = true) => `<select id="topic">${all ? '<option value="">All topics</option>' : ''}${['Core', 'Occupational specialism'].map(a => `<optgroup label="${a}">${REV_TOPICS.filter(t => t.area === a).map(t => `<option value="${t.id}" ${t.id === sel ? 'selected' : ''}>${t.code}: ${t.title}</option>`).join('')}</optgroup>`).join('')}</select>`;
   if (tab === 'notes') {
     const tid = args[1] || REV_TOPICS[0].id; const t = REV_TOPICS.find(x => x.id === tid) || REV_TOPICS[0];
-    host.innerHTML = `<div class="side-layout"><div>${['Core', 'Occupational specialism'].map(a => `<h4 style="margin:10px 0 6px">${a === 'Core' ? 'Core Paper 2' : 'Assistant Accountant'}</h4>` + REV_TOPICS.filter(x => x.area === a).map(x => `<a class="list-item ${x.id === t.id ? 'on' : ''}" href="#/revision/notes/${x.id}"><b>${x.code}</b> ${x.title}<br><span class="small muted">${x.spec}</span></a>`).join('')).join('')}</div>
+    host.innerHTML = `<div class="side-layout"><div>${['Core', 'Occupational specialism'].map(a => `<h4 style="margin:10px 0 6px">${a === 'Core' ? 'Core Paper 2' : 'Assistant Accountant'}</h4>` + REV_TOPICS.filter(x => x.area === a).map(x => `<a class="list-item ${x.id === t.id ? 'on' : ''}" href="#revision--notes/${x.id}"><b>${x.code}</b> ${x.title}<br><span class="small muted">${x.spec}</span></a>`).join('')).join('')}</div>
       <div class="card notes"><div class="row"><h2 style="margin:0">${t.code}: ${t.title}</h2><span class="spacer"></span>${ragHTML(t.id)}</div><p class="small muted">Spec ${t.spec}</p>${t.html}
-      <div class="row" style="margin-top:16px"><a class="btn sm" href="#/revision/flash/${t.id}">Flashcards for this topic</a><a class="btn sm sec" href="#/revision/quiz/${t.id}">Quiz this topic</a><a class="btn sm ghost" href="#/revision/written/${t.id}">Exam questions</a></div></div></div>`;
+      <div class="row" style="margin-top:16px"><a class="btn sm" href="#revision--flash/${t.id}">Flashcards for this topic</a><a class="btn sm sec" href="#revision--quiz/${t.id}">Quiz this topic</a><a class="btn sm ghost" href="#revision--written/${t.id}">Exam questions</a></div></div></div>`;
     wireRag(host);
   }
   if (tab === 'flash') {
@@ -273,7 +285,7 @@ function pageRevision(args) {
       const f = deck[order[i]];
       host.innerHTML = `<div class="row" style="margin-bottom:12px">${topicSel(tid)}<button class="btn sm sec" id="shuf">Shuffle</button><span class="muted small">Card ${i + 1} of ${deck.length} · known ${known}</span></div>
         ${f ? `<div class="flash" id="card"><div class="inner"><div class="face"><b>${escH(f[0])}</b></div><div class="face back">${escH(f[1])}</div></div></div><p class="small muted">Click the card to flip. Then mark it.</p><div class="row"><button class="btn ghost" id="prev">← Back</button><button class="btn sec" id="again">Still learning</button><button class="btn" id="know">I know this</button></div>` : '<p>No cards for this topic.</p>'}`;
-      $('#topic').onchange = e => { location.hash = '#/revision/flash/' + e.target.value; };
+      $('#topic').onchange = e => { location.hash = '#revision--flash/' + e.target.value; };
       $('#shuf').onclick = () => { order.sort(() => Math.random() - .5); i = 0; draw(); };
       if (!f) return;
       $('#card').onclick = () => $('#card').classList.toggle('flip');
@@ -295,7 +307,7 @@ function pageRevision(args) {
       }
       const q = pool[i]; const order = q.o.map((_, k) => k).sort(() => Math.random() - .5);
       host.innerHTML = `<div class="row" style="margin-bottom:12px">${topicSel(tid)}<span class="muted small">Question ${i + 1} of ${pool.length} · score ${score}</span></div><div class="card drill"><p style="font-size:17px"><b>${escH(q.q)}</b></p>${order.map(k => `<button class="opt" data-k="${k}">${escH(q.o[k])}</button>`).join('')}<div id="qfb"></div></div>`;
-      $('#topic').onchange = e => { location.hash = '#/revision/quiz/' + e.target.value; };
+      $('#topic').onchange = e => { location.hash = '#revision--quiz/' + e.target.value; };
       host.querySelectorAll('.opt').forEach(b => b.onclick = () => {
         const k = +b.dataset.k; const ok = k === q.a; if (ok) score++; else wrong.push(q);
         host.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (+x.dataset.k === q.a) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
@@ -309,16 +321,16 @@ function pageRevision(args) {
     const tid = args[1] || '';
     host.innerHTML = `<div class="row" style="margin-bottom:12px">${topicSel(tid)}</div><p class="small muted">Write your answer first (on paper or below), then open the mark scheme points. Paper 2 uses short, medium and extended answers: <b>explain</b> means give reasons; <b>discuss</b> or <b>assess</b> means both sides and a conclusion.</p>
       ${WRITTEN.filter(w => !tid || w.t === tid).map((w, i) => `<div class="card" style="margin-bottom:12px"><div class="row"><b style="flex:1">${escH(w.q)}</b><span class="chip">${w.m} marks</span></div><textarea style="width:100%;min-height:90px;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel)" data-w="${i}" placeholder="Your answer…">${escH(Store.get('written.' + w.q.slice(0, 40), ''))}</textarea><details class="qa"><summary>Mark scheme points</summary><ul>${w.a.map(p => `<li>${escH(p)}</li>`).join('')}</ul></details></div>`).join('') || '<p>No exam questions for this topic yet. Try the quiz.</p>'}`;
-    $('#topic').onchange = e => { location.hash = '#/revision/written/' + e.target.value; };
+    $('#topic').onchange = e => { location.hash = '#revision--written/' + e.target.value; };
     const list = WRITTEN.filter(w => !tid || w.t === tid);
     host.querySelectorAll('[data-w]').forEach(t => t.oninput = () => Store.set('written.' + list[+t.dataset.w].q.slice(0, 40), t.value));
   }
   if (tab === 'formulas') {
-    host.innerHTML = `<div class="card"><div class="row"><h3 style="margin:0">Formula sheet</h3><span class="spacer"></span><button class="btn sm ghost" onclick="print()">Print</button></div><div class="tablewrap"><table class="fin" style="margin-top:10px"><tbody>${FORMULAS.map(([a, b]) => `<tr><td style="width:34%"><b>${escH(a)}</b></td><td>${escH(b)}</td></tr>`).join('')}</tbody></table></div>
+    host.innerHTML = `<div class="card"><div class="row"><h3 style="margin:0">Formula sheet</h3><span class="spacer"></span>${EMBEDDED ? '' : '<button class="btn sm ghost" onclick="print()">Print</button>'}</div><div class="tablewrap"><table class="fin" style="margin-top:10px"><tbody>${FORMULAS.map(([a, b]) => `<tr><td style="width:34%"><b>${escH(a)}</b></td><td>${escH(b)}</td></tr>`).join('')}</tbody></table></div>
       <h3 style="margin-top:20px">Layouts</h3><div class="grid g2"><div class="formula">Revenue<br>− Cost of sales<br>= Gross profit<br>+ Other income<br>− Expenses<br>= Profit for the year<br>(Ltd: operating profit − finance costs = PBT − tax = profit for the year)</div><div class="formula">Non-current assets (cost − acc. dep)<br>+ Current assets<br>− Current liabilities<br>= Net current assets<br>− Non-current liabilities<br>= Net assets = Capital / Equity</div></div></div>`;
   }
   if (tab === 'check') {
-    host.innerHTML = `<div class="card"><p>Rate each topic: <b>R</b> not confident, <b>A</b> getting there, <b>G</b> confident. Focus revision on red and amber. Ratings are saved in this browser.</p><table class="fin"><thead><tr><th>Topic</th><th>Spec</th><th>Confidence</th><th></th></tr></thead><tbody>${REV_TOPICS.map(t => `<tr><td><b>${t.code}</b> ${t.title}</td><td class="small muted">${t.spec}</td><td>${ragHTML(t.id)}</td><td><a href="#/revision/notes/${t.id}" class="small">Notes</a></td></tr>`).join('')}</tbody></table></div>`;
+    host.innerHTML = `<div class="card"><p>Rate each topic: <b>R</b> not confident, <b>A</b> getting there, <b>G</b> confident. Focus revision on red and amber. Ratings are saved in this browser.</p><table class="fin"><thead><tr><th>Topic</th><th>Spec</th><th>Confidence</th><th></th></tr></thead><tbody>${REV_TOPICS.map(t => `<tr><td><b>${t.code}</b> ${t.title}</td><td class="small muted">${t.spec}</td><td>${ragHTML(t.id)}</td><td><a href="#revision--notes/${t.id}" class="small">Notes</a></td></tr>`).join('')}</tbody></table></div>`;
     wireRag(host);
   }
 }

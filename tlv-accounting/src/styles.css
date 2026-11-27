@@ -252,3 +252,5 @@ a.list-item{text-decoration:none}
 .sg-win{width:min(1040px,100%)}
 .sg-grid.ent select{max-width:140px}
 select,textarea{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);max-width:100%}
+.askbg{position:fixed;inset:0;background:rgba(15,20,28,.45);display:grid;place-items:center;z-index:100;padding:16px}
+.askbox{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:420px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3)}

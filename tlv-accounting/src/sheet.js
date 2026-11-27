@@ -230,7 +230,7 @@ const SS = (() => {
       <button data-a="fillr" title="Fill right (Ctrl+R)">Fill →</button>
       <button data-a="clear" title="Clear (Delete)">Clear</button>
       <button data-a="formulas" title="Show formulas (Ctrl+\`)">Show formulas</button>
-      <button data-a="csv" title="Download as CSV">⬇ CSV</button>
+      ${(() => { try { return window.self === window.top; } catch (e) { return false; } })() ? '<button data-a="csv" title="Download as CSV">⬇ CSV</button>' : ''}
       <span class="spacer"></span><span class="small muted" data-info></span>`;
     host.appendChild(bar);
     const fx = el('div', 'fx');
