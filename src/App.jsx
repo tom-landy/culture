@@ -4,6 +4,7 @@ import { QUESTIONS, CATEGORY_INFO, HANDY_INFO } from "./questions.js";
 const CATEGORIES = Object.keys(CATEGORY_INFO);
 const STORAGE_KEY = "build-the-culture-v2";
 const LETTERS = "ABCDEF";
+const REAL_CASES = QUESTIONS.flatMap((q) => q.options.filter((o) => o.real).map((opt) => ({ q, opt })));
 
 // ---------- helpers ----------
 
@@ -366,12 +367,30 @@ function Results({ answers, onRestart }) {
                   </div>
                   <div className="font-medium mt-1">You chose: “{opt.text}”</div>
                   <div className="text-gray-700 mt-1">{opt.why}</div>
+                  {opt.real && (
+                    <div className="mt-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
+                      <span className="font-semibold">Real world, {opt.real.who}:</span> {opt.real.text}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
           </>
         )}
       </Card>
+
+      <details className="rounded-2xl border border-gray-200 bg-white p-5">
+        <summary className="font-semibold cursor-pointer">Real businesses that got it wrong</summary>
+        <ul className="mt-4 space-y-4 text-sm">
+          {REAL_CASES.map(({ q, opt }) => (
+            <li key={q.text}>
+              <div className="font-semibold">{opt.real.who}</div>
+              <div className="text-gray-700">{opt.real.text}</div>
+              <div className="text-gray-500 mt-1">Linked choice: “{opt.text}”</div>
+            </li>
+          ))}
+        </ul>
+      </details>
 
       <details className="rounded-2xl border border-gray-200 bg-white p-5">
         <summary className="font-semibold cursor-pointer">Review all your answers</summary>

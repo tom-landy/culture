@@ -2,6 +2,7 @@
 //   tag:   people | performance | innovation | structure | ethics | toxic
 //   handy: power | role | task | person (optional, Handy's culture types)
 //   why:   toxic options only, shown on the results page as the likely consequence
+//   real:  optional real-world example of the same mistake { who, text }
 //
 // Toxic options are written to sound reasonable. That's the point: real toxic
 // cultures are built from choices that seemed sensible at the time.
@@ -52,6 +53,7 @@ export const QUESTIONS = [
         tag: "toxic",
         handy: "power",
         why: "Making overtime an expectation, not a choice, tells staff their own time doesn't matter. Do it often and sick days and resignations go up.",
+        real: { who: 'Twitter (2022)', text: "Weeks after Elon Musk bought Twitter, about half the staff were laid off. Those left were told to commit to working 'long hours at high intensity', being 'extremely hardcore', or leave. Hundreds chose to leave." },
       },
     ],
   },
@@ -148,6 +150,7 @@ export const QUESTIONS = [
         tag: "toxic",
         handy: "power",
         why: "Judging people by being seen, not by results, pushes out good workers with caring duties or long journeys.",
+        real: { who: 'Twitter (2022)', text: "One of Elon Musk's first changes after buying Twitter was to end remote working and require at least 40 hours a week in the office. Many staff quit rather than return." },
       },
     ],
   },
@@ -181,6 +184,7 @@ export const QUESTIONS = [
         tag: "toxic",
         handy: "power",
         why: "This punishes honesty. Next time someone makes a mistake they'll hide it, and hidden mistakes cost far more. In the UK it's also usually against the law unless the contract allows it.",
+        real: { who: 'Sports Direct (2015–16)', text: "Warehouse staff lost 15 minutes' pay for clocking in one minute late, which pushed some below the minimum wage. MPs compared the warehouse to a 'Victorian workhouse' and the company agreed to pay around £1 million in back pay." },
       },
     ],
   },
@@ -244,6 +248,7 @@ export const QUESTIONS = [
         text: "Keep using them quietly. It's their business, not ours",
         tag: "toxic",
         why: "When it comes out, customers blame you, not the supplier. Staff also learn that profit beats doing the right thing.",
+        real: { who: 'Boohoo (2020)', text: 'Reporters found factories in Leicester making clothes for Boohoo were paying workers as little as £3.50 an hour. An independent review found Boohoo had known about problems for some time. Its share price fell sharply and some retailers stopped stocking its brands.' },
       },
     ],
   },
@@ -260,6 +265,7 @@ export const QUESTIONS = [
         tag: "toxic",
         handy: "power",
         why: "Protecting a bully because they hit targets tells everyone the rules don't apply to stars. Others leave, and you often lose more than the star brought in.",
+        real: { who: 'Uber (2017)', text: "Engineer Susan Fowler reported harassment by her manager. She wrote that HR told her he was a 'high performer' so they didn't want to punish him. Her blog post led to an investigation, more than 20 people being fired and the CEO resigning." },
       },
     ],
   },
@@ -292,6 +298,7 @@ export const QUESTIONS = [
         text: "Targets are being hit, so leave it alone",
         tag: "toxic",
         why: "Staff do what the business rewards. Selling like this builds up complaints, refunds and a bad name that cost more later.",
+        real: { who: 'Wells Fargo (2016)', text: 'Under pressure to hit sales targets, staff at this US bank opened millions of accounts customers never asked for. Over 5,000 staff were fired and the bank later paid a $3 billion penalty.' },
       },
     ],
   },
@@ -307,6 +314,7 @@ export const QUESTIONS = [
         text: "Flexible, with emails answered in the evening so customers aren't kept waiting",
         tag: "toxic",
         why: "Always being 'on' means people never rest. Burnout, sickness and resignations follow, even in people who love the job.",
+        real: { who: 'France (2017)', text: "France brought in a 'right to disconnect' law, so larger companies have to agree rules that let staff ignore work emails outside working hours." },
       },
     ],
   },
