@@ -1,301 +1,14 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { QUESTIONS, CATEGORY_INFO, HANDY_INFO } from "./questions.js";
 
-// Plain-English, 20-question classroom version
-// • All 20 questions on one page
-// • No theme labels shown to players
-// • Options shuffled so the "toxic" choice is not always last
+const CATEGORIES = Object.keys(CATEGORY_INFO);
+const STORAGE_KEY = "build-the-culture-v2";
+const LETTERS = "ABCDEF";
 
-const CATEGORIES = ["people", "performance", "innovation", "structure", "ethics"];
+// ---------- helpers ----------
 
-const BASE_PROFILES = {
-  people: { title: "Team Players", turnover: [8, 12] },
-  performance: { title: "Target Chasers", turnover: [25, 35] },
-  innovation: { title: "Creative Thinkers", turnover: [15, 20] },
-  structure: { title: "Organised Planners", turnover: [20, 25] },
-  ethics: { title: "Fair & Caring Leaders", turnover: [10, 15] },
-};
-
-// 20 plain-English questions
-const BASE_QUESTIONS = [
-  {
-    text: "What kind of workplace would you like most?",
-    options: [
-      { text: "Busy and focused on hitting goals", tag: "performance" },
-      { text: "Friendly and helpful", tag: "people" },
-      { text: "Creative and full of new ideas", tag: "innovation" },
-      { text: "Organised with clear rules", tag: "structure" },
-      { text: "Cares about people and the planet", tag: "ethics" },
-      { text: "Whatever gets the job done", tag: "toxic" },
-    ],
-  },
-  {
-    text: "How should the workplace change over time?",
-    options: [
-      { text: "Bosses decide and tell everyone", tag: "structure" },
-      { text: "Everyone helps shape it", tag: "people" },
-      { text: "We test new ideas and keep the good ones", tag: "innovation" },
-      { text: "It changes through what people do every day", tag: "ethics" },
-      { text: "Copy what successful companies do", tag: "performance" },
-      { text: "We don’t need to think about culture", tag: "toxic" },
-    ],
-  },
-  {
-    text: "What matters most at work?",
-    options: [
-      { text: "Reaching targets", tag: "performance" },
-      { text: "Making people feel supported", tag: "people" },
-      { text: "Trying new things", tag: "innovation" },
-      { text: "Doing things fairly", tag: "ethics" },
-      { text: "Following the rules", tag: "structure" },
-      { text: "Doing whatever makes the most money", tag: "toxic" },
-    ],
-  },
-  {
-    text: "How do you think decisions should be made?",
-    options: [
-      { text: "Use facts, numbers and results", tag: "performance" },
-      { text: "Ask the team for ideas", tag: "people" },
-      { text: "Try something quickly and learn from it", tag: "innovation" },
-      { text: "Stick closely to the rules", tag: "structure" },
-      { text: "Think about what is right and fair", tag: "ethics" },
-      { text: "Just do what the most powerful person wants", tag: "toxic" },
-    ],
-  },
-  {
-    text: "If a team misses its goals, what should happen first?",
-    options: [
-      { text: "Push harder next time", tag: "performance" },
-      { text: "Support and train people", tag: "people" },
-      { text: "Change the plan and test again", tag: "innovation" },
-      { text: "Follow the usual process for problems", tag: "structure" },
-      { text: "Check if the goals were fair and right", tag: "ethics" },
-      { text: "Find someone to blame", tag: "toxic" },
-    ],
-  },
-  {
-    text: "What is the best way to give feedback?",
-    options: [
-      { text: "Link it to clear results", tag: "performance" },
-      { text: "Make it kind and helpful", tag: "people" },
-      { text: "Give it often in small steps", tag: "innovation" },
-      { text: "Do a big review once a year", tag: "structure" },
-      { text: "Be honest but respectful", tag: "ethics" },
-      { text: "Only tell the boss good news", tag: "toxic" },
-    ],
-  },
-  {
-    text: "What kind of people should the business hire?",
-    options: [
-      { text: "High achievers who hit targets", tag: "performance" },
-      { text: "Friendly and open people", tag: "people" },
-      { text: "Curious and creative people", tag: "innovation" },
-      { text: "Experienced and reliable people", tag: "structure" },
-      { text: "Kind and fair people", tag: "ethics" },
-      { text: "People who are just like the current team", tag: "toxic" },
-    ],
-  },
-  {
-    text: "How should people be allowed to work?",
-    options: [
-      { text: "Mostly on site, together", tag: "performance" },
-      { text: "Wherever works best for their life", tag: "people" },
-      { text: "Mix of home and work with good tech", tag: "innovation" },
-      { text: "Set office days with clear rules", tag: "structure" },
-      { text: "Make sure it’s fair for everyone", tag: "ethics" },
-      { text: "Come in when told or leave the job", tag: "toxic" },
-    ],
-  },
-  {
-    text: "How should good work be rewarded?",
-    options: [
-      { text: "Bonuses and prizes", tag: "performance" },
-      { text: "Thank you messages and shout-outs", tag: "people" },
-      { text: "Celebrate new ideas that worked", tag: "innovation" },
-      { text: "Reward long service and loyalty", tag: "structure" },
-      { text: "Make sure rewards are fair", tag: "ethics" },
-      { text: "Give rewards to favourites", tag: "toxic" },
-    ],
-  },
-  {
-    text: "If someone makes a mistake, what should happen?",
-    options: [
-      { text: "Look at what went wrong and fix it", tag: "performance" },
-      { text: "Support and listen to them", tag: "people" },
-      { text: "Learn from it for next time", tag: "innovation" },
-      { text: "Follow the steps written down", tag: "structure" },
-      { text: "Own up and be honest", tag: "ethics" },
-      { text: "Blame somebody else", tag: "toxic" },
-    ],
-  },
-  {
-    text: "Meetings should be…",
-    options: [
-      { text: "Short and focused on decisions", tag: "performance" },
-      { text: "A place where everyone can speak", tag: "people" },
-      { text: "Used only when really needed", tag: "innovation" },
-      { text: "Regular with a clear agenda", tag: "structure" },
-      { text: "Respectful of people’s time and breaks", tag: "ethics" },
-      { text: "Used for every tiny decision", tag: "toxic" },
-    ],
-  },
-  {
-    text: "How should customer complaints be handled?",
-    options: [
-      { text: "Fix the problem as fast as possible", tag: "performance" },
-      { text: "Say sorry and rebuild trust", tag: "people" },
-      { text: "Use them to improve products or services", tag: "innovation" },
-      { text: "Follow the set steps every time", tag: "structure" },
-      { text: "Put safety and fairness first", tag: "ethics" },
-      { text: "Ignore most complaints", tag: "toxic" },
-    ],
-  },
-  {
-    text: "How should different teams work together?",
-    options: [
-      { text: "Share goals and results", tag: "performance" },
-      { text: "Build good relationships between people", tag: "people" },
-      { text: "Share tools, notes and ideas", tag: "innovation" },
-      { text: "Let managers organise who does what", tag: "structure" },
-      { text: "Follow shared values about how to act", tag: "ethics" },
-      { text: "Compete for credit and praise", tag: "toxic" },
-    ],
-  },
-  {
-    text: "What should workplace rules be like?",
-    options: [
-      { text: "Clear and focused on getting results", tag: "performance" },
-      { text: "Made with staff input", tag: "people" },
-      { text: "Updated often to make them better", tag: "innovation" },
-      { text: "Detailed and complete", tag: "structure" },
-      { text: "Easy to read and fair", tag: "ethics" },
-      { text: "Used mainly to catch people out", tag: "toxic" },
-    ],
-  },
-  {
-    text: "When choosing suppliers, what should matter most?",
-    options: [
-      { text: "Best value for money", tag: "performance" },
-      { text: "Treat them as long-term partners", tag: "people" },
-      { text: "Suppliers with new ideas and tech", tag: "innovation" },
-      { text: "Reliable and safe service", tag: "structure" },
-      { text: "How they treat people and the planet", tag: "ethics" },
-      { text: "Only the cheapest price", tag: "toxic" },
-    ],
-  },
-  {
-    text: "A top performer is rude or unkind. What should the business do?",
-    options: [
-      { text: "Coach them, then act if needed", tag: "performance" },
-      { text: "Protect the team first", tag: "people" },
-      { text: "Change systems that allow bad behaviour", tag: "innovation" },
-      { text: "Follow a fair process for complaints", tag: "structure" },
-      { text: "Have zero tolerance for abuse", tag: "ethics" },
-      { text: "Keep them because they get results", tag: "toxic" },
-    ],
-  },
-  {
-    text: "Learning and training at work should be…",
-    options: [
-      { text: "To help hit team targets", tag: "performance" },
-      { text: "Available to everyone", tag: "people" },
-      { text: "A regular habit, not one-off", tag: "innovation" },
-      { text: "Linked clearly to each role", tag: "structure" },
-      { text: "Open and fair", tag: "ethics" },
-      { text: "Only for a chosen few", tag: "toxic" },
-    ],
-  },
-  {
-    text: "Targets should be…",
-    options: [
-      { text: "Few and very clear", tag: "performance" },
-      { text: "Balanced with wellbeing", tag: "people" },
-      { text: "Changed if we learn something new", tag: "innovation" },
-      { text: "Steady so we can compare over time", tag: "structure" },
-      { text: "Never encourage harmful behaviour", tag: "ethics" },
-      { text: "So hard people must overwork", tag: "toxic" },
-    ],
-  },
-  {
-    text: "Workload should be…",
-    options: [
-      { text: "Focused on what matters most", tag: "performance" },
-      { text: "Safe, with breaks and rest", tag: "people" },
-      { text: "Helped by useful tools and apps", tag: "innovation" },
-      { text: "Planned on a rota or schedule", tag: "structure" },
-      { text: "Reasonable and fair", tag: "ethics" },
-      { text: "Evenings and weekends as normal", tag: "toxic" },
-    ],
-  },
-  {
-    text: "When there is a disagreement at work, what should happen?",
-    options: [
-      { text: "Agree the goal and facts first", tag: "performance" },
-      { text: "Use a calm chat or mediation", tag: "people" },
-      { text: "Turn it into new ideas", tag: "innovation" },
-      { text: "Follow the HR steps", tag: "structure" },
-      { text: "Stay respectful and fair", tag: "ethics" },
-      { text: "Let the boss end it by force", tag: "toxic" },
-    ],
-  },
-];
-
-function computeProfile(answers, questions) {
-  const scores = { people: 0, performance: 0, innovation: 0, structure: 0, ethics: 0 };
-  let toxicScore = 0;
-
-  answers.forEach((choiceIdx, qIdx) => {
-    if (Number.isInteger(choiceIdx)) {
-      const tag = questions[qIdx].options[choiceIdx]?.tag;
-      if (CATEGORIES.includes(tag)) scores[tag] += 1;
-      if (tag === "toxic") toxicScore += 2;
-    }
-  });
-
-  const sortedCats = Object.entries(scores).sort((a, b) => b[1] - a[1]);
-  const topCategory = sortedCats[0]?.[0] || "people";
-
-  const base = BASE_PROFILES[topCategory];
-  let adjustedRange = [...base.turnover];
-  let risk = "Low";
-
-  if (toxicScore >= 6) {
-    adjustedRange = [45, 60];
-    risk = "Severe";
-  } else if (toxicScore >= 3) {
-    adjustedRange = [Math.max(base.turnover[0], 30), Math.max(base.turnover[1], 40)];
-    risk = "High";
-  } else if (toxicScore >= 1) {
-    adjustedRange = [base.turnover[0], base.turnover[1] + 5];
-    risk = "Medium";
-  }
-
-  const sum = Object.values(scores).reduce((a, b) => a + b, 0) || 1;
-  const balance = Object.values(scores).filter((v) => v >= Math.ceil(sum / 5)).length;
-  const grade =
-    risk === "Severe"
-      ? "E"
-      : risk === "High"
-      ? "D"
-      : risk === "Medium"
-      ? balance >= 3
-        ? "B"
-        : "C"
-      : balance >= 3
-      ? "A"
-      : "B";
-
-  return {
-    scores,
-    toxicScore,
-    title: base.title,
-    turnoverText: `${adjustedRange[0]}–${adjustedRange[1]}%`,
-    risk,
-    grade,
-  };
-}
-
-function shuffleArray(arr) {
-  const a = [...arr];
+function shuffledIndices(n) {
+  const a = Array.from({ length: n }, (_, i) => i);
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
@@ -303,168 +16,467 @@ function shuffleArray(arr) {
   return a;
 }
 
-function shuffleQuestions() {
-  return BASE_QUESTIONS.map((q) => ({ ...q, options: shuffleArray(q.options) }));
+function freshState() {
+  return {
+    phase: "intro",
+    step: 0,
+    // order[q] = shuffled list of original option indices for question q
+    order: QUESTIONS.map((q) => shuffledIndices(q.options.length)),
+    // answers[q] = original option index chosen, or null
+    answers: QUESTIONS.map(() => null),
+  };
 }
 
-function PercentBar({ value, total }) {
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (
+      s &&
+      Array.isArray(s.order) &&
+      Array.isArray(s.answers) &&
+      s.order.length === QUESTIONS.length &&
+      s.answers.length === QUESTIONS.length
+    ) {
+      return s;
+    }
+  } catch {
+    /* storage blocked or corrupt: start fresh */
+  }
+  return freshState();
+}
+
+function saveState(s) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+  } catch {
+    /* ignore */
+  }
+}
+
+function riskFromToxic(n) {
+  if (n >= 5) return "Severe";
+  if (n >= 3) return "High";
+  if (n >= 1) return "Medium";
+  return "Low";
+}
+
+function computeProfile(answers) {
+  const scores = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
+  const handy = { power: 0, role: 0, task: 0, person: 0 };
+  const toxicPicks = [];
+
+  answers.forEach((optIdx, qIdx) => {
+    if (!Number.isInteger(optIdx)) return;
+    const opt = QUESTIONS[qIdx].options[optIdx];
+    if (opt.tag === "toxic") toxicPicks.push({ qIdx, opt });
+    else scores[opt.tag] += 1;
+    if (opt.handy) handy[opt.handy] += 1;
+  });
+
+  const toxicCount = toxicPicks.length;
+  const risk = riskFromToxic(toxicCount);
+
+  const top = Math.max(...Object.values(scores));
+  const leaders = CATEGORIES.filter((c) => scores[c] === top);
+
+  // Base turnover: the leading category, or the average of tied leaders
+  const base = [0, 1].map((i) =>
+    Math.round(leaders.reduce((sum, c) => sum + CATEGORY_INFO[c].turnover[i], 0) / leaders.length)
+  );
+
+  let range = base;
+  if (risk === "Severe") range = [45, 60];
+  else if (risk === "High") range = [Math.max(base[0], 30), Math.max(base[1], 40)];
+  else if (risk === "Medium") range = [base[0], base[1] + 5];
+
+  let title, subtitle, blurb;
+  if (risk === "Severe") {
+    title = "Toxic Workplace";
+    blurb =
+      "Each of these choices might sound sensible on its own. Together they build a place where people keep their heads down, hide mistakes and leave as soon as they can.";
+  } else if (risk === "High") {
+    title = "Warning Signs";
+    blurb =
+      "There's a lot of good here, but several choices would slowly damage trust. Look at the warning signs below. These are the habits that turn good workplaces bad.";
+  } else if (leaders.length > 1) {
+    title = "Balanced Mix";
+    subtitle = leaders.map((c) => CATEGORY_INFO[c].title).join(" + ");
+    blurb =
+      "No single value dominates your business. A balance like this often makes for a healthy workplace, as long as people know what really matters when values clash.";
+  } else {
+    title = CATEGORY_INFO[leaders[0]].title;
+    blurb = CATEGORY_INFO[leaders[0]].blurb;
+  }
+
+  const nonToxic = Object.values(scores).reduce((a, b) => a + b, 0) || 1;
+  const balance = Object.values(scores).filter((v) => v >= Math.ceil(nonToxic / 5)).length;
+  const grade =
+    risk === "Severe" ? "E" : risk === "High" ? "D" : risk === "Medium" ? (balance >= 3 ? "B" : "C") : balance >= 3 ? "A" : "B";
+
+  const handyTop = Math.max(...Object.values(handy));
+  const handyLeaders = handyTop > 0 ? Object.keys(handy).filter((k) => handy[k] === handyTop) : [];
+
+  return {
+    scores,
+    handy,
+    handyLeaders,
+    toxicPicks,
+    toxicCount,
+    risk,
+    grade,
+    title,
+    subtitle,
+    blurb,
+    turnoverText: `${range[0]}–${range[1]}%`,
+  };
+}
+
+// ---------- small components ----------
+
+function Bar({ value, total, color = "bg-blue-600" }) {
   const pct = Math.round(((value || 0) / Math.max(total, 1)) * 100);
   return (
-    <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden" title={`${pct}%`}>
-      <div className="h-2 bg-blue-600" style={{ width: `${pct}%` }} />
+    <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+      <div className={`h-2 ${color} transition-all`} style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
-export default function BuildTheCultureGame() {
-  const [questions, setQuestions] = useState(shuffleQuestions);
-  const [answers, setAnswers] = useState([]); // answers[qIndex] = option index
-  const [showResults, setShowResults] = useState(false);
+function Card({ children, className = "" }) {
+  return <div className={`rounded-2xl border border-gray-200 bg-white p-5 ${className}`}>{children}</div>;
+}
 
-  const totalQuestions = questions.length;
-  const answeredCount = answers.filter((x) => Number.isInteger(x)).length;
-  const allAnswered = answeredCount === totalQuestions;
+const RISK_COLOR = {
+  Severe: "text-red-600",
+  High: "text-orange-600",
+  Medium: "text-amber-600",
+  Low: "text-emerald-700",
+};
 
-  const profile = useMemo(() => computeProfile(answers, questions), [answers, questions]);
+// ---------- screens ----------
 
-  function submit() {
-    setShowResults(true);
-    window.scrollTo(0, 0);
-  }
-
-  function restart() {
-    setQuestions(shuffleQuestions());
-    setAnswers([]);
-    setShowResults(false);
-    window.scrollTo(0, 0);
-  }
-
-  if (showResults) {
-    const { title, turnoverText, risk, grade, scores, toxicScore } = profile;
-
-    return (
-      <div className="max-w-3xl mx-auto p-6">
-        <h1 className="text-3xl font-bold mb-1 text-center">Your Culture Type</h1>
-        <p className="text-lg text-gray-700 mb-4 text-center">{title}</p>
-
-        <div className="grid md:grid-cols-3 gap-4 mb-6">
-          <div className="rounded-2xl border p-4">
-            <div className="text-sm text-gray-500">Expected staff turnover (year)</div>
-            <div className="text-2xl font-semibold">{turnoverText}</div>
+function Intro({ hasProgress, answeredCount, onStart, onContinue }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <Card className="max-w-xl w-full text-center p-8">
+        <h1 className="text-3xl font-bold mb-2">Build the Culture</h1>
+        <p className="text-gray-600 mb-6">
+          You're running a business. Answer {QUESTIONS.length} questions about how it should work, and find out what kind
+          of culture you've built.
+        </p>
+        <ul className="text-left text-sm text-gray-600 space-y-2 mb-8 bg-gray-50 rounded-xl p-4">
+          <li>• Pick what you would really do, not what sounds best.</li>
+          <li>• Some questions are real situations. Think them through.</li>
+          <li>• Takes about 10 minutes. You can go back and change answers.</li>
+        </ul>
+        {hasProgress ? (
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button onClick={onContinue} className="px-6 py-3 rounded-xl text-white bg-blue-600 hover:bg-blue-700 font-medium">
+              Continue ({answeredCount}/{QUESTIONS.length} done)
+            </button>
+            <button onClick={onStart} className="px-6 py-3 rounded-xl border hover:bg-gray-50">
+              Start again
+            </button>
           </div>
-          <div className="rounded-2xl border p-4">
-            <div className="text-sm text-gray-500">Risk level</div>
-            <div
-              className={`text-2xl font-semibold ${
-                risk === "Severe"
-                  ? "text-red-600"
-                  : risk === "High"
-                  ? "text-orange-600"
-                  : risk === "Medium"
-                  ? "text-amber-600"
-                  : "text-emerald-700"
-              }`}
-            >
-              {risk}
-            </div>
-          </div>
-          <div className="rounded-2xl border p-4">
-            <div className="text-sm text-gray-500">Grade</div>
-            <div className="text-2xl font-semibold">{grade}</div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border p-4 mb-6">
-          <h2 className="font-semibold mb-3">Your culture mix</h2>
-          <div className="space-y-3">
-            {Object.entries(scores).map(([k, v]) => (
-              <div key={k} className="grid grid-cols-12 items-center gap-2">
-                <div className="col-span-3 capitalize text-sm text-gray-700">{k}</div>
-                <div className="col-span-7">
-                  <PercentBar value={v} total={totalQuestions} />
-                </div>
-                <div className="col-span-2 text-right text-sm text-gray-600">
-                  {v}/{totalQuestions}
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="text-sm text-gray-600 mt-2">
-            Number of risky (toxic) choices: {toxicScore / 2}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-3 justify-center">
-          <button onClick={restart} className="px-4 py-2 rounded-xl border hover:bg-gray-50">
-            Restart
+        ) : (
+          <button onClick={onStart} className="px-8 py-3 rounded-xl text-white bg-blue-600 hover:bg-blue-700 font-medium">
+            Start
           </button>
-        </div>
-      </div>
-    );
-  }
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function Quiz({ state, onPick, onNext, onBack }) {
+  const { step, order, answers } = state;
+  const q = QUESTIONS[step];
+  const chosen = answers[step];
+  const isLast = step === QUESTIONS.length - 1;
+  const answeredCount = answers.filter((a) => a !== null).length;
 
   return (
-    <div className="max-w-4xl mx-auto p-6">
-      <div className="flex justify-between items-center gap-4 mb-4">
-        <div>
-          <h1 className="text-2xl font-bold">Build the Culture — Game</h1>
-          <p className="text-sm text-gray-600">
-            Answer all {totalQuestions} questions to see your culture profile.
-          </p>
+    <div className="max-w-2xl mx-auto px-4 py-6 sm:py-10">
+      <div className="mb-6">
+        <div className="flex justify-between text-sm text-gray-500 mb-2">
+          <span>
+            Question {step + 1} of {QUESTIONS.length}
+          </span>
+          <span>{answeredCount} answered</span>
         </div>
-        <span className="text-sm text-gray-600 whitespace-nowrap">
-          Answered {answeredCount}/{totalQuestions}
-        </span>
+        <Bar value={step + 1} total={QUESTIONS.length} />
       </div>
 
-      <ol className="space-y-5">
-        {questions.map((q, qi) => (
-          <li key={qi} className="border rounded-2xl p-4">
-            <div className="text-sm text-gray-500 mb-1">Question {qi + 1}</div>
-            <div className="font-medium mb-3">{q.text}</div>
-            <div className="grid sm:grid-cols-2 gap-2">
-              {q.options.map((opt, oi) => {
-                const selected = answers[qi] === oi;
-                return (
-                  <label
-                    key={oi}
-                    className={`flex items-start gap-2 rounded-xl border px-3 py-2 cursor-pointer ${
-                      selected ? "bg-blue-50 border-blue-300" : "hover:bg-gray-50"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={`q-${qi}`}
-                      className="mt-1"
-                      checked={selected}
-                      onChange={() => {
-                        const updated = [...answers];
-                        updated[qi] = oi;
-                        setAnswers(updated);
-                      }}
-                    />
-                    <span>
-                      {String.fromCharCode(65 + oi)}. {opt.text}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </li>
-        ))}
-      </ol>
+      <Card>
+        {q.scenario && (
+          <span className="inline-block text-xs font-semibold uppercase tracking-wide text-purple-700 bg-purple-50 rounded-full px-3 py-1 mb-3">
+            Situation
+          </span>
+        )}
+        <h2 className="text-xl font-semibold mb-5 leading-snug">{q.text}</h2>
 
-      <div className="mt-6 text-right">
+        <div role="radiogroup" aria-label={q.text} className="space-y-2">
+          {order[step].map((optIdx, pos) => {
+            const opt = q.options[optIdx];
+            const selected = chosen === optIdx;
+            return (
+              <button
+                key={optIdx}
+                role="radio"
+                aria-checked={selected}
+                onClick={() => onPick(optIdx)}
+                className={`w-full flex items-start gap-3 text-left rounded-xl border px-4 py-3 transition ${
+                  selected ? "bg-blue-50 border-blue-500 ring-1 ring-blue-500" : "border-gray-200 hover:bg-gray-50"
+                }`}
+              >
+                <span
+                  className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold ${
+                    selected ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-600"
+                  }`}
+                >
+                  {LETTERS[pos]}
+                </span>
+                <span className="pt-0.5">{opt.text}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      <div className="flex justify-between items-center mt-6">
         <button
-          disabled={!allAnswered}
-          onClick={submit}
-          className={`px-5 py-2 rounded-xl text-white ${
-            allAnswered ? "bg-blue-600 hover:bg-blue-700" : "bg-gray-300 cursor-not-allowed"
-          }`}
+          onClick={onBack}
+          className="px-5 py-2.5 rounded-xl border hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+          disabled={step === 0}
         >
-          Submit &amp; See Profile
+          ← Back
+        </button>
+        <span className="hidden sm:block text-xs text-gray-400">Keys: A–F to choose, Enter for next</span>
+        <button
+          onClick={onNext}
+          disabled={chosen === null}
+          className="px-6 py-2.5 rounded-xl text-white font-medium bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+        >
+          {isLast ? "See my results" : "Next →"}
         </button>
       </div>
     </div>
   );
+}
+
+function Results({ answers, onRestart }) {
+  const p = useMemo(() => computeProfile(answers), [answers]);
+  const total = QUESTIONS.length;
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+      <div className="text-center">
+        <p className="text-sm uppercase tracking-wide text-gray-500 mb-1">Your culture type</p>
+        <h1 className="text-3xl sm:text-4xl font-bold">{p.title}</h1>
+        {p.subtitle && <p className="text-gray-600 mt-1">{p.subtitle}</p>}
+        <p className="text-gray-700 mt-4 max-w-xl mx-auto">{p.blurb}</p>
+      </div>
+
+      <div className="grid sm:grid-cols-3 gap-4">
+        <Card>
+          <div className="text-sm text-gray-500">Likely staff turnover per year*</div>
+          <div className="text-2xl font-semibold mt-1">{p.turnoverText}</div>
+        </Card>
+        <Card>
+          <div className="text-sm text-gray-500">Risk level</div>
+          <div className={`text-2xl font-semibold mt-1 ${RISK_COLOR[p.risk]}`}>{p.risk}</div>
+        </Card>
+        <Card>
+          <div className="text-sm text-gray-500">Grade</div>
+          <div className="text-2xl font-semibold mt-1">{p.grade}</div>
+        </Card>
+      </div>
+
+      <Card>
+        <h2 className="font-semibold mb-4">Your culture mix</h2>
+        <div className="space-y-3">
+          {CATEGORIES.map((c) => (
+            <div key={c} className="grid grid-cols-12 items-center gap-2">
+              <div className="col-span-4 sm:col-span-3 text-sm text-gray-700">{CATEGORY_INFO[c].label}</div>
+              <div className="col-span-6 sm:col-span-7">
+                <Bar value={p.scores[c]} total={total} />
+              </div>
+              <div className="col-span-2 text-right text-sm text-gray-600">
+                {p.scores[c]}/{total}
+              </div>
+            </div>
+          ))}
+          <div className="grid grid-cols-12 items-center gap-2">
+            <div className="col-span-4 sm:col-span-3 text-sm text-red-700">Warning signs</div>
+            <div className="col-span-6 sm:col-span-7">
+              <Bar value={p.toxicCount} total={total} color="bg-red-500" />
+            </div>
+            <div className="col-span-2 text-right text-sm text-gray-600">
+              {p.toxicCount}/{total}
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {p.handyLeaders.length > 0 && (
+        <Card>
+          <h2 className="font-semibold mb-1">Link to theory: Handy's culture types</h2>
+          <p className="text-sm text-gray-600 mb-4">
+            Charles Handy described four types of organisational culture. Your answers lean most towards:
+          </p>
+          {p.handyLeaders.map((k) => (
+            <div key={k} className="mb-4 last:mb-0">
+              <div className="text-lg font-semibold">
+                {HANDY_INFO[k].label} <span className="text-gray-400 font-normal text-sm">({HANDY_INFO[k].god})</span>
+              </div>
+              <p className="text-gray-700">{HANDY_INFO[k].blurb}</p>
+              <p className="text-sm text-gray-500 mt-1">Example: {HANDY_INFO[k].example}</p>
+            </div>
+          ))}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 text-center text-sm">
+            {Object.keys(HANDY_INFO).map((k) => (
+              <div
+                key={k}
+                className={`rounded-lg px-2 py-2 ${p.handyLeaders.includes(k) ? "bg-blue-50 text-blue-800 font-medium" : "bg-gray-50 text-gray-600"}`}
+              >
+                {HANDY_INFO[k].label.replace(" culture", "")}: {p.handy[k]}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      <Card>
+        <h2 className="font-semibold mb-1">Warning signs in your answers</h2>
+        {p.toxicPicks.length === 0 ? (
+          <p className="text-gray-700">
+            None. Every choice you made would build trust rather than wear it down. Could you explain why each of the
+            tempting options would have been a problem?
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-gray-600 mb-4">
+              These choices sound reasonable, which is why real businesses make them. Here's what tends to happen.
+            </p>
+            <ul className="space-y-4">
+              {p.toxicPicks.map(({ qIdx, opt }) => (
+                <li key={qIdx} className="border-l-4 border-red-400 pl-4">
+                  <div className="text-sm text-gray-500">
+                    Q{qIdx + 1}. {QUESTIONS[qIdx].text}
+                  </div>
+                  <div className="font-medium mt-1">You chose: “{opt.text}”</div>
+                  <div className="text-gray-700 mt-1">{opt.why}</div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Card>
+
+      <details className="rounded-2xl border border-gray-200 bg-white p-5">
+        <summary className="font-semibold cursor-pointer">Review all your answers</summary>
+        <ol className="mt-4 space-y-3 text-sm">
+          {QUESTIONS.map((q, i) => {
+            const opt = q.options[answers[i]];
+            return (
+              <li key={i}>
+                <div className="text-gray-500">
+                  {i + 1}. {q.text}
+                </div>
+                <div className={opt?.tag === "toxic" ? "text-red-700" : "text-gray-900"}>
+                  {opt?.text}{" "}
+                  <span className="text-gray-400">({opt?.tag === "toxic" ? "warning sign" : CATEGORY_INFO[opt?.tag]?.label})</span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </details>
+
+      <p className="text-xs text-gray-500">
+        *Turnover figures are rough estimates for discussion, not real data. They show the direction culture pushes
+        staff turnover, not exact numbers.
+      </p>
+
+      <div className="flex justify-center pb-6">
+        <button onClick={onRestart} className="px-6 py-3 rounded-xl border hover:bg-gray-50">
+          Play again
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- app ----------
+
+export default function App() {
+  const [state, setState] = useState(loadState);
+
+  useEffect(() => {
+    saveState(state);
+  }, [state]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [state.phase, state.step]);
+
+  const answeredCount = state.answers.filter((a) => a !== null).length;
+
+  const pick = useCallback((optIdx) => {
+    setState((s) => {
+      const answers = [...s.answers];
+      answers[s.step] = optIdx;
+      return { ...s, answers };
+    });
+  }, []);
+
+  const next = useCallback(() => {
+    setState((s) => {
+      if (s.answers[s.step] === null) return s;
+      if (s.step === QUESTIONS.length - 1) return { ...s, phase: "results" };
+      return { ...s, step: s.step + 1 };
+    });
+  }, []);
+
+  const back = useCallback(() => setState((s) => ({ ...s, step: Math.max(0, s.step - 1) })), []);
+
+  const restart = () => setState({ ...freshState(), phase: "quiz" });
+
+  // Keyboard: A–F or 1–6 to choose, Enter / → for next, ← for back
+  useEffect(() => {
+    if (state.phase !== "quiz") return;
+    function onKey(e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toUpperCase();
+      const n = state.order[state.step].length;
+      let pos = LETTERS.indexOf(k);
+      if (pos === -1 && /^[1-6]$/.test(k)) pos = Number(k) - 1;
+      if (pos >= 0 && pos < n) {
+        pick(state.order[state.step][pos]);
+      } else if (e.key === "Enter" || e.key === "ArrowRight") {
+        e.preventDefault();
+        next();
+      } else if (e.key === "ArrowLeft") {
+        back();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [state.phase, state.step, state.order, pick, next, back]);
+
+  if (state.phase === "intro") {
+    return (
+      <Intro
+        hasProgress={answeredCount > 0}
+        answeredCount={answeredCount}
+        onStart={restart}
+        onContinue={() => setState((s) => ({ ...s, phase: "quiz" }))}
+      />
+    );
+  }
+
+  if (state.phase === "results") {
+    return <Results answers={state.answers} onRestart={restart} />;
+  }
+
+  return <Quiz state={state} onPick={pick} onNext={next} onBack={back} />;
 }
